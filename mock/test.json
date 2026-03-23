@@ -1,0 +1,118 @@
+{
+    "id": "CHTM_UNIT_CONVERSION_PERSISTENCE_001",
+    "title": "Verify unit conversion and persistence for primary and secondary instruments in Metastock web chart",
+    "module": "Metastock Web Chart",
+    "objective": "Verify that unit conversion works correctly for both primary and secondary instruments, and that the selected units persist after saving and reopening the chart.",
+    "preconditions": [
+        "User is logged in to RW successfully.",
+        "Metastock web chart application is opened with a valid RIC.",
+        "Example valid RIC loaded: LSEG.L"
+    ],
+    "test_data": {
+        "primary_ric": "BRT-",
+        "secondary_ric": "Clc1",
+        "replace_unit_primary": "lb",
+        "replace_unit_secondary": "L",
+        "indicator": null,
+        "interval": "Daily",
+        "date_range": "1Y",
+        "saved_file_name": "CHTM_savedChart_Unit_Conversion"
+    },
+    "steps": [
+        {
+            "step_no": 1,
+            "action": "Input primary RIC 'BRT-' into the primary input text box and press Enter.",
+            "expected": [
+                "Chart displays input RIC.",
+                "Default interval is Daily.",
+                "Default date range is 1Y."
+            ]
+        },
+        {
+            "step_no": 2,
+            "action": "Check the unit dropdown for primary instrument.",
+            "expected": [
+                "Unit dropdown is displayed on top of the Y-axis.",
+                "Unit dropdown is clickable.",
+                "Default unit is 'oz t'."
+            ]
+        },
+        {
+            "step_no": 3,
+            "action": "Add secondary RIC 'Clc1' as a secondary instrument.",
+            "expected": [
+                "Secondary instrument is added to the chart."
+            ]
+        },
+        {
+            "step_no": 4,
+            "action": "Check the unit dropdown for secondary instrument.",
+            "expected": [
+                "Unit dropdown is displayed on top of the Y-axis.",
+                "Unit dropdown is clickable.",
+                "Default unit is 'bbl'."
+            ]
+        },
+        {
+            "step_no": 5,
+            "action": "Change unit for primary RIC to 'lb'.",
+            "expected": [
+                "Y-axis unit label is updated.",
+                "Y-axis values are updated.",
+                "Y-axis scale is updated."
+            ]
+        },
+        {
+            "step_no": 6,
+            "action": "Change unit for secondary RIC to 'L'.",
+            "expected": [
+                "Y-axis unit label is updated.",
+                "Y-axis values are updated.",
+                "Y-axis scale is updated."
+            ]
+        },
+        {
+            "step_no": 7,
+            "action": "Cross-check primary RIC value with another application.",
+            "expected": [
+                "Data in both applications matches."
+            ]
+        },
+        {
+            "step_no": 8,
+            "action": "Cross-check secondary RIC value with another application.",
+            "expected": [
+                "Data in both applications matches."
+            ]
+        },
+        {
+            "step_no": 9,
+            "action": "Save current chart as 'CHTM_savedChart_Unit_Conversion'.",
+            "expected": [
+                "Chart is saved successfully."
+            ]
+        },
+        {
+            "step_no": 10,
+            "action": "Open the saved chart in a new tab.",
+            "expected": [
+                "Saved chart opens in a new tab."
+            ]
+        },
+        {
+            "step_no": 11,
+            "action": "Observe primary RIC unit in reopened chart.",
+            "expected": [
+                "Selected unit for primary RIC persists."
+            ]
+        },
+        {
+            "step_no": 12,
+            "action": "Observe secondary RIC unit in reopened chart.",
+            "expected": [
+                "Selected unit for secondary RIC persists."
+            ]
+        }
+    ],
+    "expected_final_result": "Unit conversion and persistence work correctly for both primary and secondary instruments."
+}

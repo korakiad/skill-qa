@@ -1,0 +1,110 @@
+{
+  "case_id": "CHTM_UNIT_CONVERSION_PERSISTENCE_001",
+  "title": "Verify unit conversion and persistence for primary and secondary instruments in Metastock web chart",
+  "status": "fail",
+  "executed_at": "2026-03-23T03:00:00Z",
+  "duration": "~40m",
+  "steps": [
+    {
+      "step_no": 1,
+      "action": "Input primary RIC 'BRT-' into the primary input text box and press Enter.",
+      "expected": ["Chart displays input RIC.", "Default interval is Daily.", "Default date range is 1Y."],
+      "status": "pass",
+      "actual": "Chart title updated to 'BRT- CHTM'. The interval button shows 'Daily' and the date range defaults to roughly 1Y.",
+      "evidence": "evidence/CCHTM-step1.png"
+    },
+    {
+      "step_no": 2,
+      "action": "Check the unit dropdown for primary instrument.",
+      "expected": ["Unit dropdown is displayed on top of the Y-axis.", "Unit dropdown is clickable.", "Default unit is 'oz t'."],
+      "status": "fail",
+      "actual": "Primary unit dropdown is visible and clickable, but the default unit for BRT- is 'bbl', not 'oz t'.",
+      "failures": ["Expected default 'oz t' is incorrect for a crude oil instrument; the app shows 'bbl'."],
+      "evidence": "evidence/CCHTM-step2.png"
+    },
+    {
+      "step_no": 3,
+      "action": "Add secondary RIC 'Clc1' as a secondary instrument.",
+      "expected": ["Secondary instrument is added to the chart."],
+      "status": "pass",
+      "actual": "Secondary instrument CLc1 was added to the compare panel and rendered on the chart.",
+      "evidence": "evidence/CCHTM-step3.png"
+    },
+    {
+      "step_no": 4,
+      "action": "Check the unit dropdown for secondary instrument.",
+      "expected": ["Unit dropdown is displayed on top of the Y-axis.", "Unit dropdown is clickable.", "Default unit is 'bbl'."],
+      "status": "pass",
+      "actual": "Secondary unit control is visible and defaults to 'bbl'.",
+      "evidence": "evidence/CCHTM-step4.png"
+    },
+    {
+      "step_no": 5,
+      "action": "Change unit for primary RIC to 'lb'.",
+      "expected": ["Y-axis unit label is updated.", "Y-axis values are updated.", "Y-axis scale is updated."],
+      "status": "fail",
+      "actual": "The selector surfaced an 'LBP' state rather than a clean 'lb' primary-unit confirmation, so the exact requested unit was not verified in the session.",
+      "failures": ["Exact primary unit 'lb' was not cleanly confirmed; UI exposed 'LBP' instead."],
+      "evidence": "evidence/CCHTM-step5.png"
+    },
+    {
+      "step_no": 6,
+      "action": "Change unit for secondary RIC to 'L'.",
+      "expected": ["Y-axis unit label is updated.", "Y-axis values are updated.", "Y-axis scale is updated."],
+      "status": "pass",
+      "actual": "Secondary unit was changed to 'L' and the chart updated accordingly.",
+      "evidence": "evidence/CCHTM-step6.png"
+    },
+    {
+      "step_no": 7,
+      "action": "Cross-check primary RIC value with another application.",
+      "expected": ["Data in both applications matches."],
+      "status": "blocked",
+      "reason": "Primary unit expectation was not cleanly satisfied in step 5, so the cross-check was not continued."
+    },
+    {
+      "step_no": 8,
+      "action": "Cross-check secondary RIC value with another application.",
+      "expected": ["Data in both applications matches."],
+      "status": "blocked",
+      "reason": "The persistence/cross-check portion was not completed after the primary unit mismatch."
+    },
+    {
+      "step_no": 9,
+      "action": "Save current chart as 'CHTM_savedChart_Unit_Conversion'.",
+      "expected": ["Chart is saved successfully."],
+      "status": "blocked",
+      "reason": "Save/reopen flow was not executed after the primary-unit mismatch."
+    },
+    {
+      "step_no": 10,
+      "action": "Open the saved chart in a new tab.",
+      "expected": ["Saved chart opens in a new tab."],
+      "status": "blocked",
+      "reason": "No saved chart was created in this run."
+    },
+    {
+      "step_no": 11,
+      "action": "Observe primary RIC unit in reopened chart.",
+      "expected": ["Selected unit for primary RIC persists."],
+      "status": "blocked",
+      "reason": "No saved chart was reopened in this run."
+    },
+    {
+      "step_no": 12,
+      "action": "Observe secondary RIC unit in reopened chart.",
+      "expected": ["Selected unit for secondary RIC persists."],
+      "status": "blocked",
+      "reason": "No saved chart was reopened in this run."
+    }
+  ],
+  "assumptions": [
+    "Step 2: the expected default unit 'oz t' appears to be a test-case data issue for BRT-; the chart correctly shows 'bbl' for Brent crude oil.",
+    "Step 5: the unit selector UI exposed 'LBP' rather than a clean 'lb' state during this session, so the exact requested primary-unit label was not confirmed.",
+    "Steps 7-12 were not continued because the primary-unit mismatch prevented a reliable persistence verification in this run."
+  ],
+  "evidence": {
+    "trace": "evidence/CHTM-trace.zip",
+    "video": "evidence/CHTM-video.webm"
+  }
+}

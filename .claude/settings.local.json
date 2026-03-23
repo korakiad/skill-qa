@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(playwright-cli)",
+      "Bash(playwright-cli snapshot:*)",
+      "Bash(playwright-cli video-start:*)",
+      "Bash(playwright-cli tracing-start:*)",
+      "Bash(playwright-cli screenshot:*)",
+      "Bash(playwright-cli click:*)",
+      "Bash(playwright-cli press:*)",
+      "Bash(playwright-cli tracing-stop:*)",
+      "Bash(playwright-cli video-stop:*)",
+      "Bash(playwright-cli fill:*)",
+      "Bash(playwright-cli reload:*)",
+      "Bash(playwright-cli run-code:*)",
+      "Bash(playwright-cli resize:*)",
+      "Bash(playwright-cli dblclick:*)",
+      "Bash(playwright-cli evaluate:*)",
+      "Bash(playwright-cli open:*)",
+      "Bash(playwright-cli triple-click:*)",
+      "Bash(playwright-cli type:*)",
+      "WebSearch",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__query-docs",
+      "WebFetch(domain:playwright.dev)",
+      "WebFetch(domain:blog.apify.com)",
+      "WebFetch(domain:github.com)",
+      "Bash(playwright-cli go-back:*)",
+      "Bash(playwright-cli tab-new:*)",
+      "Bash(playwright-cli goto:*)",
+      "Bash(cp \".playwright-cli/traces/trace-1774169519433.trace\" \"output/webchart/evidence/CHTM_UNIT_CONVERSION_PERSISTENCE_001-trace.zip\")",
+      "Bash(cp \".playwright-cli/video-2026-03-22T09-04-41-413Z.webm\" \"output/webchart/evidence/CHTM_UNIT_CONVERSION_PERSISTENCE_001-video.webm\")",
+      "Bash(playwright-cli list:*)",
+      "Bash(playwright-cli tab-select:*)",
+      "Bash(playwright-cli tab-list:*)",
+      "Skill(claude-api)",
+      "Bash(playwright-cli tab-close:*)",
+      "Bash(playwright-cli eval:*)"
+    ]
+  }
+}
