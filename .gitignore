@@ -1,2 +1,9 @@
-.playwright-cli
-mock/test-case**
+# Evidence files (generated per test run)
+output/*/evidence/
+output/**/regression-*.json
+output/**/a11y-report.json
+
+# Playwright artifacts
+.playwright-cli/
+
+# knowledge.md is NOT ignored — it's persistent value
