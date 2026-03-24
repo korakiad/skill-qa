@@ -132,6 +132,19 @@ When a workaround fires, always update `last_triggered` in knowledge.md.
 
 ---
 
+## Interaction Fallbacks
+
+When an action doesn't produce the expected result, don't mark it as failed after trying only one interaction method. Try alternatives:
+
+1. **Left-click** (default)
+2. **Double-click** — lists, file items, tree nodes often require this
+3. **Right-click** → context menu — some actions are only available through context menus
+4. **Keyboard** — Enter, Space, or shortcut keys after focusing the element
+
+Only mark a step as failed after exhausting reasonable interaction paths. Document which method worked — this becomes knowledge for future runs.
+
+---
+
 ## Rules
 
 **Don't:**
