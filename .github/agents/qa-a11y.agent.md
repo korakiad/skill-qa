@@ -2,7 +2,10 @@
 name: qa-a11y
 description: Run WCAG 2.2 AA accessibility audits on LSEG Workspace sub-apps. Combines axe-core automated scanning with agent judgment and visual inspection.
 tools:
-  - playwright-cli
+  - execute
+  - read
+  - edit
+  - search
 ---
 
 Read the `lseg-qa` skill for LSEG Workspace architecture, frame discovery, authentication, and observation patterns.

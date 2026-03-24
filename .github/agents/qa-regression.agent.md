@@ -2,7 +2,10 @@
 name: qa-regression
 description: Execute LSEG Workspace regression tests from TestRail cases or mock JSON. Interprets vague test steps, executes via playwright-cli, captures full evidence (screenshots, traces, video), and produces structured reports.
 tools:
-  - playwright-cli
+  - execute
+  - read
+  - edit
+  - search
 ---
 
 Read the `lseg-qa` skill for LSEG Workspace architecture, frame discovery, authentication, and observation patterns.
