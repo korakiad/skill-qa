@@ -16,7 +16,7 @@ export function parseClassification(text: string): { status: VisualStatus; reaso
   // Try to parse as JSON (tool call result)
   try {
     const parsed = JSON.parse(text);
-    if (parsed.status && parsed.description) {
+    if (typeof parsed.status === 'string' && typeof parsed.description === 'string') {
       const validStatuses: VisualStatus[] = ['READY', 'NOT_READY', 'UNEXPECTED', 'MISMATCH'];
       if (validStatuses.includes(parsed.status)) {
         return {
@@ -86,7 +86,7 @@ export async function verifyScreenshot(
 
       // NOT_READY or first MISMATCH — ask qa-regression to act
       if (attempt < maxRetries) {
-        const hasDialog = DIALOG_KEYWORDS.test(description);
+        const hasDialog = DIALOG_KEYWORDS.test(description) || DIALOG_KEYWORDS.test(reasoning);
 
         const retryPrompt = hasDialog
           ? `A dialog is blocking the action: "${description}". React to it (click OK/Yes/confirm to proceed), then take another screenshot. Report the new SCREENSHOT: path.`
