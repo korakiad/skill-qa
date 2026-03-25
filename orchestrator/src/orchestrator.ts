@@ -4,6 +4,7 @@ import { buildRegressionPrompt } from './prompts/regression.js';
 import { visualCheckPrompt } from './prompts/visual-check.js';
 import { verifyScreenshot, extractScreenshotPath } from './verify.js';
 import type { TestCase, StepResult, TestReport, VisualCheckResult } from './types.js';
+import { classifyTool } from './visual-check-tool.js';
 
 const QA_TIMEOUT = 900_000;  // 15min for complex steps
 
@@ -51,7 +52,7 @@ export async function runTest(config: OrchestratorConfig): Promise<TestReport> {
       client.createSession({
         model: 'claude-haiku-4.5',  // id confirmed via listModels
         systemMessage: { mode: 'replace', content: visualCheckPrompt },
-        availableTools: [],
+        tools: [classifyTool],
         onPermissionRequest: async () => ({ kind: 'approved' }),
       }),
     ]);
@@ -155,7 +156,7 @@ Remember to report SCREENSHOT: <path> on its own line.`,
       // Bridge to visual-check
       console.log(`\n--- VISUAL CHECK: ${screenshotPath} ---\n`);
       const vcResult: VisualCheckResult = await verifyScreenshot(
-        vcSession, qaSession, screenshotPath, norm(step.expected),
+        vcSession, qaSession, screenshotPath, norm(step.expected), step.action,
       );
 
       console.log(`\n[visual-check] ${vcResult.status} — ${vcResult.description}`);
@@ -180,6 +181,14 @@ Remember to report SCREENSHOT: <path> on its own line.`,
           break;
 
         case 'MISMATCH':
+          stepStatus = 'fail';
+          await qaSession.sendAndWait({
+            prompt: `VISUAL_CHECK: MISMATCH — ${vcResult.description}. ` +
+              `If a dialog or blocker is visible, react to it (close, confirm, dismiss). ` +
+              `Step ${step.step_no} recorded as failed.`,
+          }, QA_TIMEOUT);
+          break;
+
         case 'NOT_READY':
         case 'ERROR':
           stepStatus = 'fail';
