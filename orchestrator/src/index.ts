@@ -1,32 +1,42 @@
+import 'dotenv/config';
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { resolve } from 'path';
 import { runTest } from './orchestrator.js';
 import type { TestCase } from './types.js';
 
-function parseArgs(): { testPath: string; appUrl: string } {
+function parseArgs(): { testPath: string; appUrl: string; headed: boolean } {
   const args = process.argv.slice(2);
   let testPath = '';
   let appUrl = '';
+  let headed = false;
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--test' && args[i + 1]) testPath = args[++i];
     if (args[i] === '--url' && args[i + 1]) appUrl = args[++i];
+    if (args[i] === '--headed') headed = true;
   }
 
   if (!testPath || !appUrl) {
-    console.error('Usage: npx tsx src/index.ts --test <path-to-test.json> --url <app-url>');
+    console.error('Usage: npx tsx src/index.ts --test <path-to-test.json> --url <app-url> [--headed]');
     process.exit(1);
   }
 
-  return { testPath, appUrl };
+  return { testPath, appUrl, headed };
 }
 
 async function main() {
-  const { testPath, appUrl } = parseArgs();
+  const { testPath, appUrl, headed } = parseArgs();
 
-  // Read test case
+  // Read test case and normalize expected fields (string[] → string)
   const raw = readFileSync(resolve(testPath), 'utf-8');
-  const testCase: TestCase = JSON.parse(raw);
+  const parsed = JSON.parse(raw);
+  const testCase: TestCase = {
+    ...parsed,
+    steps: parsed.steps.map((s: { step_no: number; action: string; expected: string | string[] }) => ({
+      ...s,
+      expected: Array.isArray(s.expected) ? s.expected.join('; ') : s.expected,
+    })),
+  };
 
   console.log(`\n====================================`);
   console.log(`  Test: ${testCase.id} — ${testCase.title}`);
@@ -38,6 +48,10 @@ async function main() {
   const report = await runTest({
     testCase,
     appUrl,
+    headed,
+    credentials: (process.env.L_USERNAME && process.env.L_PASSWORD)
+      ? { username: process.env.L_USERNAME, password: process.env.L_PASSWORD }
+      : undefined,
     githubToken: process.env.GITHUB_TOKEN,
     cliPath: process.env.COPILOT_CLI_PATH,
   });

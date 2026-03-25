@@ -5,17 +5,23 @@ import { visualCheckPrompt } from './prompts/visual-check.js';
 import { verifyScreenshot, extractScreenshotPath } from './verify.js';
 import type { TestCase, StepResult, TestReport, VisualCheckResult } from './types.js';
 
-const QA_TIMEOUT = 300_000;  // 5min for complex steps
+const QA_TIMEOUT = 900_000;  // 15min for complex steps
+
+function norm(value: string | string[]): string {
+  return Array.isArray(value) ? value.join('; ') : value;
+}
 
 export interface OrchestratorConfig {
   testCase: TestCase;
   appUrl: string;
+  headed?: boolean;
+  credentials?: { username: string; password: string };
   githubToken?: string;
   cliPath?: string;
 }
 
 export async function runTest(config: OrchestratorConfig): Promise<TestReport> {
-  const { testCase, appUrl, githubToken, cliPath } = config;
+  const { testCase, appUrl, headed = false, credentials, githubToken, cliPath } = config;
 
   const client = new CopilotClient({
     ...(cliPath && { cliPath }),
@@ -30,7 +36,7 @@ export async function runTest(config: OrchestratorConfig): Promise<TestReport> {
     // Create both sessions
     [qaSession, vcSession] = await Promise.all([
       client.createSession({
-        model: 'claude-sonnet-4-6',
+        model: 'claude-sonnet-4.6',
         streaming: true,
         skillDirectories: ['./.github/skills'],
         systemMessage: {
@@ -43,7 +49,7 @@ export async function runTest(config: OrchestratorConfig): Promise<TestReport> {
         onPermissionRequest: async () => ({ kind: 'approved' }),
       }),
       client.createSession({
-        model: 'claude-haiku-4.5',
+        model: 'claude-haiku-4.5',  // id confirmed via listModels
         systemMessage: { mode: 'replace', content: visualCheckPrompt },
         availableTools: [],
         onPermissionRequest: async () => ({ kind: 'approved' }),
@@ -72,10 +78,15 @@ export async function runTest(config: OrchestratorConfig): Promise<TestReport> {
     });
 
     // Initialize: open app and find sub-app frame
-    console.log(`\n=== INIT: Opening ${appUrl} ===\n`);
+    const headedFlag = headed ? ' --headed' : '';
+    const authInstructions = credentials
+      ? `\n\nIf you encounter a login/authentication page, use these credentials:\n- Username: ${credentials.username}\n- Password: ${credentials.password}\nFill in the fields and submit the form before proceeding.`
+      : '';
+
+    console.log(`\n=== INIT: Opening ${appUrl}${headed ? ' (headed)' : ''} ===\n`);
     await qaSession.sendAndWait({
-      prompt: `Open the app at ${appUrl} using: playwright-cli open ${appUrl} --browser=chrome --headed --persistent
-Then take a snapshot to find the sub-app frame. Report what you find.`,
+      prompt: `Open the app at ${appUrl} using: playwright-cli open ${appUrl} --browser=chrome${headedFlag} --persistent
+Then take a snapshot to find the sub-app frame. Report what you find.${authInstructions}`,
     }, QA_TIMEOUT);
 
     // Execute each test step
@@ -89,13 +100,13 @@ Then take a snapshot to find the sub-app frame. Report what you find.`,
       if (previousFailed !== null) {
         const depCheck = await qaSession.sendAndWait({
           prompt: `Does step ${step.step_no} ("${step.action}") depend on step ${previousFailed} which failed? Answer YES or NO, one word only.`,
-        }, 30_000);
+        }, 120_000);
 
         if (depCheck?.data.content.trim().toUpperCase().startsWith('YES')) {
           results.push({
             step_no: step.step_no,
             action: step.action,
-            expected: step.expected,
+            expected: norm(step.expected),
             status: 'blocked',
             actual: `Blocked by step ${previousFailed} failure`,
           });
@@ -108,7 +119,7 @@ Then take a snapshot to find the sub-app frame. Report what you find.`,
       const stepResponse = await qaSession.sendAndWait({
         prompt: `Execute test step ${step.step_no}:
 Action: ${step.action}
-Expected result: ${step.expected}
+Expected result: ${norm(step.expected)}
 
 Take a snapshot, find the right element, execute the action, then take a screenshot.
 Remember to report SCREENSHOT: <path> on its own line.`,
@@ -118,7 +129,7 @@ Remember to report SCREENSHOT: <path> on its own line.`,
         results.push({
           step_no: step.step_no,
           action: step.action,
-          expected: step.expected,
+          expected: norm(step.expected),
           status: 'fail',
           actual: 'No response from qa-regression session',
         });
@@ -133,7 +144,7 @@ Remember to report SCREENSHOT: <path> on its own line.`,
         results.push({
           step_no: step.step_no,
           action: step.action,
-          expected: step.expected,
+          expected: norm(step.expected),
           status: 'fail',
           actual: 'Agent did not report a screenshot path',
         });
@@ -144,7 +155,7 @@ Remember to report SCREENSHOT: <path> on its own line.`,
       // Bridge to visual-check
       console.log(`\n--- VISUAL CHECK: ${screenshotPath} ---\n`);
       const vcResult: VisualCheckResult = await verifyScreenshot(
-        vcSession, qaSession, screenshotPath, step.expected,
+        vcSession, qaSession, screenshotPath, norm(step.expected),
       );
 
       console.log(`\n[visual-check] ${vcResult.status} — ${vcResult.description}`);
@@ -158,7 +169,7 @@ Remember to report SCREENSHOT: <path> on its own line.`,
           stepStatus = 'pass';
           await qaSession.sendAndWait({
             prompt: `VISUAL_CHECK: READY — ${vcResult.description}. Step ${step.step_no} passed. Proceed.`,
-          }, 60_000);
+          }, 120_000);
           break;
 
         case 'UNEXPECTED':
@@ -174,14 +185,14 @@ Remember to report SCREENSHOT: <path> on its own line.`,
           stepStatus = 'fail';
           await qaSession.sendAndWait({
             prompt: `VISUAL_CHECK: ${vcResult.status} — ${vcResult.description}. Step ${step.step_no} failed.`,
-          }, 60_000);
+          }, 120_000);
           break;
       }
 
       results.push({
         step_no: step.step_no,
         action: step.action,
-        expected: step.expected,
+        expected: norm(step.expected),
         status: stepStatus,
         actual,
         evidence: vcResult.screenshot,

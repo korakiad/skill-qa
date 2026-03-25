@@ -10,13 +10,13 @@ export interface VisualCheckResult {
 export interface TestStep {
   step_no: number;
   action: string;
-  expected: string;
+  expected: string | string[];
 }
 
 export interface TestCase {
   id: string;
   title: string;
-  preconditions?: string;
+  preconditions?: string | string[];
   steps: TestStep[];
 }
 

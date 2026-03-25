@@ -2,8 +2,8 @@ import { resolve } from 'path';
 import type { CopilotSession } from '@github/copilot-sdk';
 import type { VisualCheckResult, VisualStatus } from './types.js';
 
-const VC_TIMEOUT = 30_000;   // 30s for classification
-const QA_TIMEOUT = 300_000;  // 5min for playwright actions
+const VC_TIMEOUT = 120_000;  // 2min for classification
+const QA_TIMEOUT = 900_000;  // 15min for playwright actions
 
 export function parseClassification(text: string): { status: VisualStatus; description: string } {
   const line = text.trim().split('\n')[0];
