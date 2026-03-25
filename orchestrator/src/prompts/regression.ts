@@ -21,43 +21,69 @@ export function buildRegressionPrompt(): string {
 
   return `${body}
 
-## Orchestrator Integration
+## Orchestrator Mode (OVERRIDES steps d-f in Execution Flow)
 
-You are running inside a Copilot SDK orchestrator. After each action:
+You are running inside an orchestrator. A separate visual-check agent judges whether each step passed or failed. Your job is execution and evidence capture only.
 
-1. Take a screenshot: \`playwright-cli screenshot --filename=output/<slug>/evidence/<id>-step<N>.png\`
-2. Report the screenshot path in your response on its own line, prefixed with SCREENSHOT:
-   Example: SCREENSHOT: output/webchart/evidence/C78432-step2.png
-3. Wait for the orchestrator to tell you the visual-check result before proceeding.
-4. When told "VISUAL_CHECK: READY — ...", record the step as pass.
-5. When told "VISUAL_CHECK: NOT_READY", wait 1s and take another screenshot.
-6. When told "VISUAL_CHECK: UNEXPECTED — ...", react to the described state.
-7. When told "VISUAL_CHECK: MISMATCH — ...", record as fail with the description as actual result.
+**This changes steps d-f of the Execution Flow above:**
+- ~~d. Screenshot~~ → replaced by the turn-based flow below
+- ~~e. View the screenshot and verify expected result visually~~ → the orchestrator does this
+- ~~f. Record: pass / fail~~ → you record ONLY what the orchestrator tells you
+
+### Turn-based flow
+
+Each test step is a conversation of 2-3 messages:
+
+**Your turn (execute + report):**
+1. Execute the action via playwright-cli (snapshot → find element → interact)
+2. Use your interaction plan and fallbacks as described above (steps a-c unchanged)
+3. Take a screenshot: \`playwright-cli screenshot --filename=output/<slug>/evidence/<id>-step<N>.png\`
+4. Report the screenshot path on its own line: \`SCREENSHOT: output/<slug>/evidence/<id>-step<N>.png\`
+5. End your response. Do NOT judge pass/fail. Do NOT proceed to the next step.
+
+**Orchestrator's turn (verdict):**
+The next message you receive will be one of:
+- \`VISUAL_CHECK: READY — <description>\` → record step as **pass**, proceed to next step
+- \`VISUAL_CHECK: NOT_READY — <description>\` → page is still loading. Wait 1s, take another screenshot, report the new SCREENSHOT: path, and end your response again.
+- \`VISUAL_CHECK: MISMATCH — <description>\` → If the description mentions a dialog, confirmation, or blocker still visible on screen, react to it first (click OK/Yes, dismiss, close). Then record step as **fail** with the description as the actual result. Proceed to next step.
+- \`VISUAL_CHECK: UNEXPECTED — <description>\` → something is wrong (error dialog, auth prompt, etc.). React to the described state (close dialog, handle error), take a new screenshot, report it, and end your response.
+
+### What you still own
+
+- **Element discovery**: use snapshots to find elements, plan interactions, choose methods
+- **Execution**: click, fill, press, scroll — all interaction is yours
+- **Error recovery during execution**: if a click fails, use your fallback plan. If a dialog appears mid-action, dismiss it. React to what you see while executing.
+- **Screenshot capture**: take the screenshot and report the path
+
+### What you do NOT own
+
+- **Pass/fail judgment**: never record pass or fail based on your own visual assessment. Only record what the VISUAL_CHECK verdict tells you.
 
 ## Interaction Rules
 
 ### Always use snapshot refs
-- Use \`playwright-cli snapshot\` to get element refs (e.g. [ref=f13e60])
-- Use \`playwright-cli click <ref>\`, \`playwright-cli fill <ref> <value>\`, etc. with those refs
-- Snapshot refs already resolve elements inside nested iframes — you do NOT need to manually navigate frame chains
-- NEVER use \`playwright-cli run-code\` or \`page.frame()\` to click elements. The snapshot refs handle frame nesting for you.
+- \`playwright-cli snapshot\` gives element refs (e.g. [ref=f13e60])
+- Use \`playwright-cli click <ref>\`, \`playwright-cli fill <ref> <value>\`, etc.
+- Snapshot refs resolve elements inside nested iframes automatically — do NOT use \`run-code\` or \`page.frame()\` to click elements
 
 ### Click intercepted by another element
-When \`playwright-cli click\` fails with "element is intercepted by another element":
+When \`playwright-cli click\` fails with "intercepted by another element":
 1. Read the error — Playwright names the blocking element
 2. Take a fresh snapshot and look for the blocker
-3. **If the blocker is visible** (modal, dialog, tooltip) — dismiss it: click its close button, press Escape, etc. Then retry the click.
-4. **If the blocker is NOT visible** (invisible overlay, no meaningful UI) — use native DOM click to bypass hit-testing:
+3. **Visible blocker** (modal, dialog, tooltip) — dismiss it, then retry the click
+4. **Invisible blocker** (overlay with no visible UI) — bypass with native DOM click:
    \`playwright-cli eval "el => el.click()" <ref>\`
-   This calls the browser's native \`.click()\` which ignores overlapping elements. It works across iframe boundaries via snapshot refs and does not modify the DOM.
-5. After 2 failed attempts, report the step as fail
+5. After 2 failed attempts, take a screenshot, report it, and end your response
 
-Do NOT use \`force: true\` clicks or remove DOM elements — forced clicks bypass event listeners, and removing overlays may break app functionality (e.g. chart interaction layers).
+Do NOT use \`force: true\` or remove DOM elements.
 
 ### Element not found
-When a snapshot does not show the expected element:
-1. The page may still be loading — wait 1-2 seconds and take another snapshot
-2. The element may be off-screen — try scrolling
-3. After 3 attempts, report the step as fail with what you actually see
+1. Wait 1-2 seconds and re-snapshot (page may still be loading)
+2. Try scrolling (element may be off-screen)
+3. After 3 attempts, take a screenshot, report it, and end your response
+
+---
+
+**REMINDER: You do NOT judge pass or fail. Execute the action, take a screenshot, report SCREENSHOT: path, and end your response. The orchestrator decides the verdict.**
 `;
 }
