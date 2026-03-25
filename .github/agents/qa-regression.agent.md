@@ -47,19 +47,42 @@ Test cases come from TestRail (via TestRail skill, when available) or from a moc
    playwright-cli video-start
    playwright-cli tracing-start
 5. Check preconditions (if any)
-6. For each step:
+6. For each step (ONE step per tool call — never batch multiple steps):
    a. Read action + expected result
    b. If action is vague → interpret it, document your assumption
    c. Execute action via playwright-cli (snapshot → find element → interact)
+      Before EACH element interaction within a step, state your interaction plan:
+        - Element: [ref + role/type from snapshot]
+        - Chosen method: [click / dblclick / right-click / keyboard]
+          (hint: list items, tree nodes, and file entries often need dblclick or Enter to open)
+        - Why: [reason based on element role and context]
+        - Fallback plan: [ordered alternatives if chosen method fails]
+      Example:
+        - Element: ref=f12e45, role=row "My Saved Chart.chtm"
+        - Chosen method: dblclick
+        - Why: file entries in grid/list views typically open on double-click
+        - Fallback plan: 1) right-click → Open  2) click + Enter  3) click and wait 2s
+      After EACH interaction, take a screenshot and view it to see
+      what actually happened on screen:
+        playwright-cli screenshot --filename=output/<slug>/evidence/C<id>-step<N>-<action>.png
+        view <the screenshot file>
+      This is your "eyes" — use it to detect dialogs, popups, overlays,
+      or unexpected states that DOM snapshot alone cannot capture.
+      If the visual state does not match what you expected, react to what
+      you see before continuing (e.g. close a dialog, switch frame, retry).
+      Try your chosen method. If it does not produce the expected result,
+      work through your fallback plan before marking the step as failed.
       If snapshot is missing expected elements after a DOM-mutating action,
       re-snapshot once before concluding they don't exist.
-      For non-DOM content (canvas), use screenshot to verify visually.
    d. Screenshot: playwright-cli screenshot --filename=output/<slug>/evidence/C<id>-step<N>.png
-   e. Verify expected result (snapshot + visual judgment)
+   e. View the screenshot and verify expected result visually
    f. Record: pass / fail
    g. If fail → check next step's dependency:
       - Next step depends on this result → mark "blocked", skip
       - Next step is independent → continue
+   IMPORTANT: Execute ONE test step per tool call. After each tool call,
+   observe the result (screenshot + snapshot) before proceeding to the next step.
+   Never combine actions for multiple test steps into a single tool invocation.
 7. Stop evidence:
    playwright-cli tracing-stop
    playwright-cli video-stop
