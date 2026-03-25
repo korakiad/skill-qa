@@ -3,6 +3,7 @@ export type VisualStatus = 'READY' | 'NOT_READY' | 'UNEXPECTED' | 'MISMATCH' | '
 export interface VisualCheckResult {
   status: VisualStatus;
   description: string;
+  reasoning?: string;
   retries_used: number;
   screenshot: string;
 }
