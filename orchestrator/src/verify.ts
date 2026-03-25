@@ -7,33 +7,44 @@ const QA_TIMEOUT = 900_000;  // 15min for playwright actions
 
 const DIALOG_KEYWORDS = /dialog|confirmation|confirm|prompt|modal|alert|popup|"do you want to|replace|overwrite/i;
 
+type Classification = { status: VisualStatus; reasoning: string; description: string };
+
+const VALID_STATUSES: VisualStatus[] = ['READY', 'NOT_READY', 'UNEXPECTED', 'MISMATCH'];
+
 /**
- * Parse classification from tool call result.
- * The visual-check agent is forced to call classify_screenshot tool,
- * so the response contains structured { status, reasoning, description }.
+ * Try to extract a classification from a record of key-value pairs
+ * (tool call arguments from toolRequests or event capture).
  */
-export function parseClassification(text: string): { status: VisualStatus; reasoning: string; description: string } {
-  // Try to parse as JSON (tool call result)
+function extractFromArgs(args: Record<string, unknown>): Classification | null {
+  if (typeof args.status === 'string' && typeof args.description === 'string') {
+    if (VALID_STATUSES.includes(args.status as VisualStatus)) {
+      return {
+        status: args.status as VisualStatus,
+        reasoning: typeof args.reasoning === 'string' ? args.reasoning : '',
+        description: args.description,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Parse classification from the model's text content.
+ * Used as fallback when tool call args are not available.
+ */
+export function parseClassification(text: string): Classification {
+  // Try JSON (in case content contains tool result as text)
   try {
     const parsed = JSON.parse(text);
-    if (typeof parsed.status === 'string' && typeof parsed.description === 'string') {
-      const validStatuses: VisualStatus[] = ['READY', 'NOT_READY', 'UNEXPECTED', 'MISMATCH'];
-      if (validStatuses.includes(parsed.status)) {
-        return {
-          status: parsed.status,
-          reasoning: parsed.reasoning || '',
-          description: parsed.description,
-        };
-      }
-    }
+    const result = extractFromArgs(parsed);
+    if (result) return result;
   } catch {
-    // Not JSON — fall through to legacy parsing
+    // Not JSON — try legacy parsing
   }
 
   // Legacy fallback: parse free-text "STATUS — description"
   const line = text.trim().split('\n')[0];
-  const statuses: VisualStatus[] = ['READY', 'NOT_READY', 'UNEXPECTED', 'MISMATCH'];
-  for (const s of statuses) {
+  for (const s of VALID_STATUSES) {
     if (line.startsWith(s)) {
       const description = line.replace(new RegExp(`^${s}\\s*[—–-]\\s*`), '').trim();
       return { status: s, reasoning: '', description };
@@ -55,6 +66,15 @@ export async function verifyScreenshot(
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
+      // Capture tool args via event listener (most reliable source)
+      let capturedToolArgs: Record<string, unknown> | null = null;
+      const unsubscribe = vcSession.on((event) => {
+        if (event.type === 'tool.execution_start'
+          && event.data.toolName === 'classify_screenshot') {
+          capturedToolArgs = event.data.arguments as Record<string, unknown>;
+        }
+      });
+
       const response = await vcSession.sendAndWait(
         {
           prompt: `Action: "${action}"\nExpected outcome: "${expected}"\nClassify what you see.`,
@@ -62,6 +82,7 @@ export async function verifyScreenshot(
         },
         VC_TIMEOUT,
       );
+      unsubscribe();
 
       if (!response) {
         return {
@@ -72,7 +93,30 @@ export async function verifyScreenshot(
         };
       }
 
-      const { status, reasoning, description } = parseClassification(response.data.content);
+      // Extract classification: event capture → toolRequests → content parsing
+      let classification: Classification | null = null;
+
+      // Strategy 1: Tool args captured from event
+      if (capturedToolArgs) {
+        classification = extractFromArgs(capturedToolArgs);
+      }
+
+      // Strategy 2: toolRequests on the response object
+      if (!classification) {
+        const toolReq = (response.data as Record<string, unknown>).toolRequests as
+          Array<{ name: string; arguments?: Record<string, unknown> }> | undefined;
+        const classifyReq = toolReq?.find(r => r.name === 'classify_screenshot');
+        if (classifyReq?.arguments) {
+          classification = extractFromArgs(classifyReq.arguments);
+        }
+      }
+
+      // Strategy 3: Parse text content (JSON or legacy free-text)
+      if (!classification) {
+        classification = parseClassification(response.data.content);
+      }
+
+      const { status, reasoning, description } = classification;
 
       // READY or UNEXPECTED — return immediately
       if (status === 'READY' || status === 'UNEXPECTED') {
