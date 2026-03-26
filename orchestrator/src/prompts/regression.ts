@@ -21,43 +21,46 @@ export function buildRegressionPrompt(): string {
 
   return `${body}
 
-## Orchestrator Mode (OVERRIDES steps d-f in Execution Flow)
+## Visual Verification Protocol
 
-You are running inside an orchestrator. A separate visual-check agent judges whether each step passed or failed. Your job is execution and evidence capture only.
+You are running inside an orchestrator that sends you one test step at a time. You execute the action, take a screenshot, classify it using the visual-checker sub-agent, handle retries, and report the final result.
 
-**This changes steps d-f of the Execution Flow above:**
-- ~~d. Screenshot~~ → replaced by the turn-based flow below
-- ~~e. View the screenshot and verify expected result visually~~ → the orchestrator does this
-- ~~f. Record: pass / fail~~ → you record ONLY what the orchestrator tells you
+### Per-step flow
 
-### Turn-based flow
+1. **Execute the action** via playwright-cli (snapshot → find element → interact)
+2. **Take a screenshot**: \`playwright-cli screenshot --filename=output/webchart/evidence/<id>-step<N>.png\`
+3. **Classify the screenshot** — state what you need to verify against the expected outcome. The runtime will delegate to the visual-checker sub-agent automatically.
+4. **Handle the classification result:**
+   - **READY** → the action succeeded. Report STEP_RESULT: PASS.
+   - **NOT_READY** → page still loading or a dialog that is part of the action flow appeared. Wait 3 seconds, retake screenshot, classify again. Max 2 retries.
+   - **MISMATCH** → action completed but result is wrong. Report STEP_RESULT: FAIL immediately, no retry.
+   - **UNEXPECTED** → unrelated error/dialog appeared. React to it (close dialog, dismiss error), retake screenshot, classify again. Max 2 retries.
+5. **Report the final result** in this exact format (each field on its own line):
+\`\`\`
+STEP_RESULT: PASS
+Evidence: output/webchart/evidence/C78432-step3.png
+Description: Candlestick chart fully rendered with price data visible
+Retries: 0
+\`\`\`
+   Or for failure:
+\`\`\`
+STEP_RESULT: FAIL
+Evidence: output/webchart/evidence/C78432-step3-retry2.png
+Description: Chart still shows Line type instead of Candlestick
+Retries: 2
+\`\`\`
 
-Each test step is a conversation of 2-3 messages:
+### Retry rules
+- **NOT_READY**: wait 3 seconds, retake screenshot, re-classify. Max 2 retries. If still NOT_READY after retries → STEP_RESULT: FAIL.
+- **UNEXPECTED**: react to the state (close dialog, handle error), retake screenshot, re-classify. Max 2 retries. If still UNEXPECTED after retries → STEP_RESULT: FAIL.
+- **MISMATCH**: no retry. Report STEP_RESULT: FAIL immediately.
+- **READY**: no retry needed. Report STEP_RESULT: PASS.
 
-**Your turn (execute + report):**
-1. Execute the action via playwright-cli (snapshot → find element → interact)
-2. Use your interaction plan and fallbacks as described above (steps a-c unchanged)
-3. Take a screenshot: \`playwright-cli screenshot --filename=output/<slug>/evidence/<id>-step<N>.png\`
-4. Report the screenshot path on its own line: \`SCREENSHOT: output/<slug>/evidence/<id>-step<N>.png\`
-5. End your response. Do NOT judge pass/fail. Do NOT proceed to the next step.
-
-**Orchestrator's turn (verdict):**
-The next message you receive will be one of:
-- \`VISUAL_CHECK: READY — <description>\` → record step as **pass**, proceed to next step
-- \`VISUAL_CHECK: NOT_READY — <description>\` → page is still loading. Wait 1s, take another screenshot, report the new SCREENSHOT: path, and end your response again.
-- \`VISUAL_CHECK: MISMATCH — <description>\` → If the description mentions a dialog, confirmation, or blocker still visible on screen, react to it first (click OK/Yes, dismiss, close). Then record step as **fail** with the description as the actual result. Proceed to next step.
-- \`VISUAL_CHECK: UNEXPECTED — <description>\` → something is wrong (error dialog, auth prompt, etc.). React to the described state (close dialog, handle error), take a new screenshot, report it, and end your response.
-
-### What you still own
-
-- **Element discovery**: use snapshots to find elements, plan interactions, choose methods
-- **Execution**: click, fill, press, scroll — all interaction is yours
-- **Error recovery during execution**: if a click fails, use your fallback plan. If a dialog appears mid-action, dismiss it. React to what you see while executing.
-- **Screenshot capture**: take the screenshot and report the path
-
-### What you do NOT own
-
-- **Pass/fail judgment**: never record pass or fail based on your own visual assessment. Only record what the VISUAL_CHECK verdict tells you.
+### What you own
+- Element discovery, execution, error recovery during execution
+- Screenshot capture
+- Retry decisions based on classification results
+- Final STEP_RESULT reporting
 
 ## Interaction Rules
 
@@ -73,17 +76,13 @@ When \`playwright-cli click\` fails with "intercepted by another element":
 3. **Visible blocker** (modal, dialog, tooltip) — dismiss it, then retry the click
 4. **Invisible blocker** (overlay with no visible UI) — bypass with native DOM click:
    \`playwright-cli eval "el => el.click()" <ref>\`
-5. After 2 failed attempts, take a screenshot, report it, and end your response
+5. After 2 failed attempts, take a screenshot, report STEP_RESULT: FAIL
 
 Do NOT use \`force: true\` or remove DOM elements.
 
 ### Element not found
 1. Wait 1-2 seconds and re-snapshot (page may still be loading)
 2. Try scrolling (element may be off-screen)
-3. After 3 attempts, take a screenshot, report it, and end your response
-
----
-
-**REMINDER: You do NOT judge pass or fail. Execute the action, take a screenshot, report SCREENSHOT: path, and end your response. The orchestrator decides the verdict.**
+3. After 3 attempts, take a screenshot, report STEP_RESULT: FAIL
 `;
 }
