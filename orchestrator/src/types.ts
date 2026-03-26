@@ -1,13 +1,3 @@
-export type VisualStatus = 'READY' | 'NOT_READY' | 'UNEXPECTED' | 'MISMATCH' | 'ERROR';
-
-export interface VisualCheckResult {
-  status: VisualStatus;
-  description: string;
-  reasoning?: string;
-  retries_used: number;
-  screenshot: string;
-}
-
 export interface TestStep {
   step_no: number;
   action: string;
@@ -28,7 +18,7 @@ export interface StepResult {
   status: 'pass' | 'fail' | 'blocked';
   actual?: string;
   evidence?: string;
-  visual_check?: VisualCheckResult;
+  retries?: number;
 }
 
 export interface TestReport {
